@@ -1,38 +1,20 @@
-# 上游源文件 https://github.com/lss-1138/llm-scratch-code/blob/main/post_training/simpo.py
-# 上游 blob 6c337b18e7a4110e1e14d960c94e3e8839c24536。以下保留原始实现，补充中文注释和末尾自测。
-
+# 公式参考 llm-scratch-code 的 post_training/simpo.py。
 import torch.nn.functional as F
 
-# SimPO 用回答的平均 token log-prob 构造偏好 margin。
-class SimPO:
-    def __init__(self, beta, gamma):
-        # β 是标量，缩放整个偏好 margin。
-        self.beta = beta
-        # γ 是平均 log-prob 单位的 margin，logit 中实际减去 βγ。
-        self.gamma = gamma
 
-    # token_logps 与 0/1 mask 同形 [B,T]，传入有限的 log-prob。
-    def sequence_avg_logps(self, token_logps, mask):
-        # 逐回答求 Σ_t m_t*logp_t，[B,T] -> [B]。
-        token_sum = (token_logps * mask).sum(dim=-1)
-        # length = max(Σ_t m_t,1)，[B,T] -> [B]。
-        length = mask.sum(dim=-1).clamp(1)
-        # s = token_sum/length，保留 [B]。
-        return token_sum / length
-    
-    # chosen 两份输入为 [B,T_c]，rejected 两份为 [B,T_r]。
-    def loss(self, chosen_logps, rejected_logps, chosen_mask, rejected_mask):
-        # chosen 的平均 token log-prob，[B,T_c] -> [B]。
-        chosen_score = self.sequence_avg_logps(chosen_logps, chosen_mask)
-        # rejected 的平均 token log-prob，[B,T_r] -> [B]。
-        rejected_score = self.sequence_avg_logps(rejected_logps, rejected_mask)
+def simpo_loss(chosen, rejected, chosen_mask, rejected_mask, beta, gamma):
+    """chosen [B,T_c]，rejected [B,T_r]，mask 与各自 log-prob 同形。"""
+    # sum(dim=-1) 去掉 token 轴，[B,T_c] -> [B]，两次 sum 分别给出 token log-prob 总和和有效长度。
+    # clamp_min(1) 逐回答给长度设置下界，s_chosen=Σ(m*logp)/max(Σm,1)。
+    chosen_score = (chosen * chosen_mask).sum(dim=-1) / chosen_mask.sum(dim=-1).clamp_min(1)
+    # 同样沿末维归约，[B,T_r] -> [B] 的 rejected 平均 token log-prob。
+    rejected_score = (rejected * rejected_mask).sum(dim=-1) / rejected_mask.sum(dim=-1).clamp_min(1)
 
-        # z = β * (s_chosen - s_rejected - γ)，形状 [B]。
-        logits = self.beta * (chosen_score - rejected_score - self.gamma)
-        # 逐对负对数似然 ℓ = -log σ(z)，形状 [B]。
-        loss = -F.logsigmoid(logits)
-        # L_SimPO = Σ_b ℓ_b/B，[B] -> 标量。
-        return loss.mean()
+    # 标量 β、γ 广播到 [B]。z=β*(s_chosen-s_rejected-γ)，logit 的实际 margin 是 βγ。
+    logits = beta * (chosen_score - rejected_score - gamma)
+    # F.logsigmoid 逐对计算 log σ(z)，mean() 对 B 对样本等权平均为标量。
+    return -F.logsigmoid(logits).mean()
+
 
 if __name__ == "__main__":
     import math
@@ -46,7 +28,7 @@ if __name__ == "__main__":
     chosen_mask = torch.tensor([[True, True]])
     rejected_mask = torch.tensor([[True, False]])
     # 源码 z = 2*(-1 - (-1.5) - 0.25)=0.5，loss = log(1+exp(-0.5))。
-    loss = SimPO(beta=2.0, gamma=0.25).loss(chosen, rejected, chosen_mask, rejected_mask)
+    loss = simpo_loss(chosen, rejected, chosen_mask, rejected_mask, beta=2.0, gamma=0.25)
     torch.testing.assert_close(loss, torch.tensor(math.log1p(math.exp(-0.5))))
     # 两份梯度同形 [1,2]，padding 位梯度为 0。
     loss.backward()

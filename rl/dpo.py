@@ -1,43 +1,27 @@
-# 上游源文件 https://github.com/lss-1138/llm-scratch-code/blob/main/post_training/dpo.py
-# 上游 blob bf5fd2289a07cdd5517c517339890518f14ed37d。以下保留原始实现，补充中文注释和末尾自测。
-
+# 公式与默认参数参考 llm-scratch-code 的 post_training/dpo.py。
 import torch.nn.functional as F
 
-# DPO 处理一批离线偏好对。β、数据形状和计算顺序沿用源文件。
-class DPO:
-    def __init__(self, beta=0.1):
-        # β 是标量，乘 reference 校正后的偏好 margin。
-        self.beta = beta
 
-    # token_logps 与 0/1 mask 同为 [B, T]，传入有限的 log-prob。
-    def sequence_logps(self, token_logps, mask):
-        # log π(y|x) = Σ_t m_t log π(y_t|x,y_<t)。逐项遮罩后沿 T 求和，[B,T] -> [B]。
-        return (token_logps * mask).sum(dim=-1)
+def dpo_loss(chosen, rejected, ref_chosen, ref_rejected, chosen_mask, rejected_mask, beta=0.1):
+    """chosen 两份是 [B,T_c]，rejected 两份是 [B,T_r]，mask 与各自形状一致。"""
+    # token log-prob 乘 0/1 mask 仍是 [B,T_c]。sum(-1) 去掉 token 轴，得到 [B] 的 log π(y+|x)。
+    chosen_score = (chosen * chosen_mask).sum(dim=-1)
+    # 同样沿末轴求和，[B,T_r] -> [B] 的 log π(y-|x)。
+    rejected_score = (rejected * rejected_mask).sum(dim=-1)
+    # 固定参考策略沿用 chosen mask，[B,T_c] -> [B] 的 log π_ref(y+|x)。
+    ref_chosen_score = (ref_chosen * chosen_mask).sum(dim=-1)
+    # 固定参考策略沿用 rejected mask，[B,T_r] -> [B] 的 log π_ref(y-|x)。
+    ref_rejected_score = (ref_rejected * rejected_mask).sum(dim=-1)
 
-    # chosen 两份 [B, T_c]，rejected 两份 [B, T_r]。ref 由调用者冻结。
-    def loss(self, chosen_logps, rejected_logps, ref_chosen_logps, ref_rejected_logps, chosen_mask, rejected_mask):
-        # 当前策略 chosen 的 token log-prob [B,T_c] 沿有效 token 求和为 [B]。
-        chosen_logps = self.sequence_logps(chosen_logps, chosen_mask)
-        # 当前策略 rejected 的 token log-prob [B,T_r] 沿有效 token 求和为 [B]。
-        rejected_logps = self.sequence_logps(rejected_logps, rejected_mask)
-        # 固定 reference 的 chosen log-prob 用相同 chosen mask 求和，[B,T_c] -> [B]。
-        ref_chosen_logps = self.sequence_logps(ref_chosen_logps, chosen_mask)
-        # 固定 reference 的 rejected log-prob 用相同 rejected mask 求和，[B,T_r] -> [B]。
-        ref_rejected_logps = self.sequence_logps(ref_rejected_logps, rejected_mask)
+    # 两份 [B] 做差。u=log π(y+|x)-log π(y-|x)。
+    policy_ratio = chosen_score - rejected_score
+    # u_ref=log π_ref(y+|x)-log π_ref(y-|x)，形状 [B]。ref 由调用方冻结。
+    ref_ratio = ref_chosen_score - ref_rejected_score
+    # z=β*(u-u_ref)。标量 β 广播到 [B]，得到每对样本一个偏好 logit。
+    logits = beta * (policy_ratio - ref_ratio)
+    # F.logsigmoid(z) 稳定地逐元素算 log σ(z)。L=-mean(log σ(z))，[B] -> 标量。
+    return -F.logsigmoid(logits).mean()
 
-        # u = log π(y+|x) - log π(y-|x)，两份 [B] 相减，结果 [B]。
-        policy_log_ratio = chosen_logps - rejected_logps
-        # u_ref = log π_ref(y+|x) - log π_ref(y-|x)，结果 [B]。
-        ref_log_ratio = ref_chosen_logps - ref_rejected_logps
-
-        # z = β * (u - u_ref)，逐对计算，[B]。
-        logits = self.beta * (policy_log_ratio - ref_log_ratio)
-
-        # 逐对损失 ℓ = -log σ(z)，形状 [B]。
-        loss = -F.logsigmoid(logits)
-
-        # L_DPO = Σ_b ℓ_b / B，[B] -> 标量。
-        return loss.mean()
 
 if __name__ == "__main__":
     import math
@@ -54,7 +38,7 @@ if __name__ == "__main__":
     chosen_mask = torch.tensor([[True, True]])
     rejected_mask = torch.tensor([[True, False]])
     # 序列级概率比为 0.375/0.25 和 0.25/0.5。校正后 exp(Δ)=3，β=1。
-    loss = DPO(beta=1.0).loss(chosen, rejected, ref_chosen, ref_rejected, chosen_mask, rejected_mask)
+    loss = dpo_loss(chosen, rejected, ref_chosen, ref_rejected, chosen_mask, rejected_mask, beta=1.0)
     # [1] 的偏好分数聚合成标量，预期为 -log σ(log 3) = -log 0.75。
     torch.testing.assert_close(loss, torch.tensor(-math.log(0.75)))
     # 梯度保持 [1,2]。选中回答的梯度为 -0.25，拒绝回答的有效位符号相反。

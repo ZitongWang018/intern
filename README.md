@@ -4,7 +4,7 @@
 
 核心题在 `rl/`，实现和案例都逐行标了公式、张量形状和维度转换。经典 RL、训练循环和后训练延伸题都在 `rl/extra/`。
 
-PPO、GRPO、DPO、Reward Model loss 和 SimPO 保留 `llm-scratch-code` 对应文件的类、函数签名、默认值和计算逻辑，只添加中文注释和末尾的自测。各文件开头标有源文件地址和 Git blob。
+PPO、GRPO、DPO、Reward Model loss 和 SimPO 使用精炼的 PyTorch 函数，保留 `llm-scratch-code` 对应实现的公式、参数默认值和 loss 聚合方式。代码旁标注了 PyTorch 操作的用法，末尾可直接运行自测。
 
 环境使用 Python 和 PyTorch，CPU 即可。在仓库根目录运行任意一题。
 
@@ -60,5 +60,5 @@ python -B rl/extra/training_loop.py
 
 ## 参考
 
-- 五个对应实现见 [llm-scratch-code 的 post_training](https://github.com/lss-1138/llm-scratch-code/tree/main/post_training)。手撕题组织也参考了 [TorchCode](https://github.com/duoan/TorchCode)。
+- 五份损失函数的公式与默认值参考 [llm-scratch-code 的 post_training](https://github.com/lss-1138/llm-scratch-code/tree/main/post_training)。手撕题组织也参考了 [TorchCode](https://github.com/duoan/TorchCode)。
 - 公式可对照 [GAE](https://arxiv.org/abs/1506.02438)、[PPO](https://arxiv.org/abs/1707.06347)、[GRPO](https://arxiv.org/html/2402.03300v3)、[DPO](https://arxiv.org/abs/2305.18290)、[DAPO](https://arxiv.org/abs/2503.14476)、[GSPO](https://arxiv.org/abs/2507.18071)、[RLOO](https://arxiv.org/abs/2402.14740) 和 [SimPO](https://arxiv.org/abs/2405.14734)。

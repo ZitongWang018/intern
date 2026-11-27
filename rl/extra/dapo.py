@@ -3,13 +3,13 @@ import math
 import torch
 
 from _core_path import add_core_path
+from _ppo_clip import clipped_policy_terms
 
 add_core_path()
 
 from completion_mask import masked_mean
 from grpo_advantage import group_advantages
 from importance_sampling import importance_ratio
-from ppo import clipped_policy_terms
 
 
 def mixed_reward_groups(binary_rewards):

@@ -4,6 +4,8 @@
 
 核心题在 `rl/`，实现和案例都逐行标了公式、张量形状和维度转换。经典 RL、训练循环和后训练延伸题都在 `rl/extra/`。
 
+PPO、GRPO、DPO、Reward Model loss 和 SimPO 保留 `llm-scratch-code` 对应文件的类、函数签名、默认值和计算逻辑，只添加中文注释和末尾的自测。各文件开头标有源文件地址和 Git blob。
+
 环境使用 Python 和 PyTorch，CPU 即可。在仓库根目录运行任意一题。
 
 ```powershell
@@ -26,13 +28,13 @@ python -B rl/extra/training_loop.py
 | [Completion mask 与聚合](rl/completion_mask.py) | 两个回答长度不同，核对 token 均值和回答均值。 |
 | [Entropy 与 KL](rl/entropy_kl.py) | 对两个二项分布枚举动作，比较精确 KL 和 k1、k2、k3 的期望。 |
 | [重要性采样](rl/importance_sampling.py) | 从均匀采样出发，重加权得到非均匀策略的期望。 |
-| [PPO policy loss](rl/ppo.py) | 四个有效样本覆盖正负优势和高低 ratio，核对哪些梯度被裁剪。 |
+| [PPO](rl/ppo.py) | 一条短轨迹核对 GAE、clipped policy loss、critic loss 和 k3 正则。 |
 | [PPO value loss 与 entropy bonus](rl/ppo_value.py) | 核对 critic 裁剪后的 loss、梯度和均匀分布的 entropy。 |
 | [PPO-RLHF reward](rl/ppo_reward.py) | 核对逐 token KL 惩罚和最后一个有效 token 上的 reward。 |
 | [GRPO group advantage](rl/grpo_advantage.py) | 用有对有错、全对、全错和单样本组检查标准化。 |
-| [GRPO loss](rl/grpo.py) | 同一 prompt 下两个回答长度不同，核对有效 token 上的梯度。 |
-| [Reward Model loss](rl/reward_model.py) | 给一对回答打分，核对 pairwise loss 和两边梯度。 |
-| [DPO loss](rl/dpo.py) | 从 logits 算四个序列 log-prob，核对 loss 和 policy/reference 的梯度。 |
+| [GRPO](rl/grpo.py) | 同一 prompt 下两个回答长度不同，核对 token 等权的 loss 和梯度。 |
+| [Reward Model loss](rl/reward_model_loss.py) | 给一对回答打分，核对 pairwise loss 和两边梯度。 |
+| [DPO](rl/dpo.py) | 四份 token log-prob 和两个 mask，核对序列级校正、loss 和梯度。 |
 
 ## 经典 RL 与训练循环
 
@@ -58,6 +60,5 @@ python -B rl/extra/training_loop.py
 
 ## 参考
 
-- 题目和代码风格参考 [llm-scratch-code](https://github.com/lss-1138/llm-scratch-code) 与 [TorchCode](https://github.com/duoan/TorchCode)。
-- DPO 实现节选自 [原作者代码](https://github.com/eric-mitchell/direct-preference-optimization/blob/main/trainers.py)，在文件内标注了修改，并附有 [Apache 2.0 许可证](rl/licenses/dpo-APACHE-2.0.txt)。
+- 五个对应实现见 [llm-scratch-code 的 post_training](https://github.com/lss-1138/llm-scratch-code/tree/main/post_training)。手撕题组织也参考了 [TorchCode](https://github.com/duoan/TorchCode)。
 - 公式可对照 [GAE](https://arxiv.org/abs/1506.02438)、[PPO](https://arxiv.org/abs/1707.06347)、[GRPO](https://arxiv.org/html/2402.03300v3)、[DPO](https://arxiv.org/abs/2305.18290)、[DAPO](https://arxiv.org/abs/2503.14476)、[GSPO](https://arxiv.org/abs/2507.18071)、[RLOO](https://arxiv.org/abs/2402.14740) 和 [SimPO](https://arxiv.org/abs/2405.14734)。

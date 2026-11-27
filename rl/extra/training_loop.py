@@ -5,13 +5,14 @@ from _core_path import add_core_path
 add_core_path()
 
 from gae import gae
-from grpo import grpo_loss
-from ppo import ppo_loss
+from grpo import GRPO
+from ppo import PPO
 from ppo_reward import ppo_rewards
 from ppo_value import value_loss
 
 
 def ppo_update(policy, value, ref, optimizer, epochs=2):
+    ppo = PPO()
     # A two-action bandit. Action 1 earns 1 and the episode ends after one action.
     with torch.no_grad():
         rollout = policy.log_softmax(-1)
@@ -24,7 +25,7 @@ def ppo_update(policy, value, ref, optimizer, epochs=2):
     for _ in range(epochs):
         for batch in torch.randperm(actions.numel()).split(4):
             current = policy.log_softmax(-1)[actions[batch]]
-            actor = ppo_loss(current, old[batch], advantages[0, batch], mask[batch])
+            actor = ppo.policy_loss(advantages[0, batch], current, old[batch], mask[batch])
             critic = value_loss(value.expand_as(current), targets[0, batch], mask[batch])
             optimizer.zero_grad()
             (actor + critic).backward()
@@ -32,6 +33,7 @@ def ppo_update(policy, value, ref, optimizer, epochs=2):
 
 
 def grpo_update(policy, ref, optimizer, epochs=2):
+    grpo = GRPO(group_size=4, kl_coef=0.04, eps=1e-6)
     with torch.no_grad():
         rollout = policy.log_softmax(-1)
         actions = torch.multinomial(rollout.exp(), 8, replacement=True).reshape(2, 4, 1)
@@ -42,7 +44,14 @@ def grpo_update(policy, ref, optimizer, epochs=2):
         # Keep the completions for a prompt together in each minibatch.
         for group in torch.randperm(len(actions)).split(1):
             current = policy.log_softmax(-1)[actions[group]]
-            loss = grpo_loss(current, old[group], reference[group], rewards[group], mask[group])
+            # The upstream implementation takes rewards [N] and log-probs/mask [N, T].
+            loss = grpo.total_loss(
+                rewards[group].flatten(),
+                current.flatten(0, 1),
+                old[group].flatten(0, 1),
+                reference[group].flatten(0, 1),
+                mask[group].flatten(0, 1),
+            )
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()

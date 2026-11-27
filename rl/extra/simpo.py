@@ -3,6 +3,10 @@ import math
 import torch
 import torch.nn.functional as F
 
+from _core_path import add_core_path
+
+add_core_path()
+
 from completion_mask import masked_mean
 
 

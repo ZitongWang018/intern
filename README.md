@@ -1,6 +1,8 @@
 # 大模型算法面试 · RL 手撕
 
-每个脚本的上半部分是参考实现，末尾的 `if __name__ == "__main__":` 是现场自测案例。输入直接用少量固定数字或固定随机种子构造，预期值用手算结果或梯度断言验证。
+每道题的脚本上半部分是参考实现，末尾的 `if __name__ == "__main__":` 是现场自测案例。输入直接用少量固定数字或固定随机种子构造，预期值用手算结果或梯度断言验证。
+
+核心题在 `rl/`，实现和案例都逐行标了公式、张量形状和维度转换。经典 RL、训练循环和后训练延伸题都在 `rl/extra/`。
 
 环境使用 Python 和 PyTorch，CPU 即可。在仓库根目录运行任意一题。
 
@@ -9,6 +11,7 @@ python -B rl/ppo.py
 python -B rl/gae.py
 python -B rl/grpo.py
 python -B rl/dpo.py
+python -B rl/extra/training_loop.py
 ```
 
 练习时先看函数签名和案例，自己写一遍实现，再运行脚本。张量题优先检查维度、mask 和梯度方向。
@@ -35,23 +38,23 @@ python -B rl/dpo.py
 
 | 题目 | 自测案例 |
 | --- | --- |
-| [多臂老虎机](rl/bandit.py) | 两个臂检查 UCB、贪心选择和增量均值。 |
-| [Bellman 更新](rl/bellman.py) | 两状态 MDP 手算固定策略价值和最优策略。 |
-| [MC prediction 与 TD(0)](rl/mc_td.py) | 用同一条短轨迹比较一轮更新后的价值。 |
-| [SARSA 与 Q-learning](rl/q_learning.py) | 选择的下一动作与贪心动作不同，核对两种 target。 |
-| [DQN 与 Double DQN](rl/dqn.py) | 让 online 和 target 网络偏好不同动作，核对两个 TD loss。 |
-| [Actor–Critic](rl/actor_critic.py) | 一次 SGD 更新后核对 actor 权重和 critic 预测。 |
-| [PPO 与 GRPO 训练循环](rl/training_loop.py) | 在二选一任务上复用同一批 rollout，验证好动作的概率上升。 |
+| [多臂老虎机](rl/extra/bandit.py) | 两个臂检查 UCB、贪心选择和增量均值。 |
+| [Bellman 更新](rl/extra/bellman.py) | 两状态 MDP 手算固定策略价值和最优策略。 |
+| [MC prediction 与 TD(0)](rl/extra/mc_td.py) | 用同一条短轨迹比较一轮更新后的价值。 |
+| [SARSA 与 Q-learning](rl/extra/q_learning.py) | 选择的下一动作与贪心动作不同，核对两种 target。 |
+| [DQN 与 Double DQN](rl/extra/dqn.py) | 让 online 和 target 网络偏好不同动作，核对两个 TD loss。 |
+| [Actor–Critic](rl/extra/actor_critic.py) | 一次 SGD 更新后核对 actor 权重和 critic 预测。 |
+| [PPO 与 GRPO 训练循环](rl/extra/training_loop.py) | 在二选一任务上复用同一批 rollout，验证好动作的概率上升。 |
 
 ## 后训练延伸
 
 | 题目 | 自测案例 |
 | --- | --- |
-| [RLOO](rl/rloo.py) | 同组有三个不同 reward，手算 leave-one-out 优势和梯度。 |
-| [DAPO](rl/dapo.py) | 在同一批中检查全对全错组过滤、非对称 clip 和 token 平均。 |
-| [GSPO](rl/gspo.py) | 用两个不同长度的回答核对长度归一化 ratio 和 clip。 |
-| [SimPO](rl/simpo.py) | 用长度不同的 chosen/rejected 检查平均 log-prob 与 margin。 |
-| [Rollout 改错](rl/rollout_debug.py) | 注入一处有效 token 的 log-prob 偏差，检查 padding 和零优势组。 |
+| [RLOO](rl/extra/rloo.py) | 同组有三个不同 reward，手算 leave-one-out 优势和梯度。 |
+| [DAPO](rl/extra/dapo.py) | 在同一批中检查全对全错组过滤、非对称 clip 和 token 平均。 |
+| [GSPO](rl/extra/gspo.py) | 用两个不同长度的回答核对长度归一化 ratio 和 clip。 |
+| [SimPO](rl/extra/simpo.py) | 用长度不同的 chosen/rejected 检查平均 log-prob 与 margin。 |
+| [Rollout 改错](rl/extra/rollout_debug.py) | 注入一处有效 token 的 log-prob 偏差，检查 padding 和零优势组。 |
 
 ## 参考
 

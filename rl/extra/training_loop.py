@@ -1,5 +1,9 @@
 import torch
 
+from _core_path import add_core_path
+
+add_core_path()
+
 from gae import gae
 from grpo import grpo_loss
 from ppo import ppo_loss

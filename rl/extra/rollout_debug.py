@@ -2,6 +2,10 @@ import math
 
 import torch
 
+from _core_path import add_core_path
+
+add_core_path()
+
 from completion_mask import masked_mean
 from grpo_advantage import group_advantages
 

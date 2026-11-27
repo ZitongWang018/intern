@@ -1,6 +1,10 @@
 import torch
 import torch.nn.functional as F
 
+from _core_path import add_core_path
+
+add_core_path()
+
 from reinforce import reinforce_loss
 
 

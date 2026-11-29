@@ -4,38 +4,28 @@ import torch
 
 
 def entropy(logits):
-    # 有限 logits [..., V]，沿词表轴 V 求 log p = z - logsumexp(z)，输出同形。
+    """有限 logits [..., V] -> 每个分布的熵 [...]。"""
+    # log_softmax(-1) 沿词表轴算 log p = logits - logsumexp(logits)，形状不变。
     log_p = logits.log_softmax(-1)
-    # exp 还原概率并逐项相乘，[..., V] -> sum(-1) [...]。
-    # H(p) = -Σ_v p_v * log p_v。
+    # exp 还原 p，sum(-1) 消掉词表轴。H(p) = -Σ_v p_v log p_v。
     return -(log_p.exp() * log_p).sum(-1)
 
 
 def exact_kl(p_logits, q_logits):
     """全词表 KL(p || q)，两个 logits 均为有限值，形状为 [..., V]。"""
-    # p 在词表轴归一化，log p = z_p - logsumexp(z_p)，形状 [..., V] 不变。
-    log_p = p_logits.log_softmax(-1)
-    # q 独立在同一个轴归一化，log q 的形状也是 [..., V]。
-    log_q = q_logits.log_softmax(-1)
-    # D_KL(p || q) = Σ_v p_v * (log p_v - log q_v)，去掉词表轴得到 [...]。
+    # 两个分布各自在末轴归一化，得到两份 [..., V]。
+    log_p, log_q = p_logits.log_softmax(-1), q_logits.log_softmax(-1)
+    # KL(p || q) = Σ_v p_v (log p_v - log q_v)，用 p 加权，[..., V] -> [...]。
     return (log_p.exp() * (log_p - log_q)).sum(-1)
 
 
-def sampled_k3(p_log_prob, q_log_prob):
-    # 两个输入均为实际选中 token 的 log-prob，例如形状 [B, T]。
-    # ℓ = log q(a) - log p(a) = log(q(a) / p(a))，形状不变。
-    log_ratio = q_log_prob - p_log_prob
-    # k3 = exp(ℓ) - 1 - ℓ，逐元素输出同形。expm1 在 ℓ 接近 0 时更精确。
-    return log_ratio.expm1() - log_ratio
-
-
 def sampled_kl(p_log_prob, q_log_prob):
-    """输入同形，返回三份同形的单样本估计。a 从 p 采样时，k2 是有偏近似。"""
-    # d = log p(a) - log q(a)，例如 [B, T]。
-    diff = p_log_prob - q_log_prob
-    # k1 = d，k2 = d²/2，k3 = exp(-d) + d - 1。返回的各项均为 [B, T]。
-    # p 和 q 同支撑且 a ~ p 时，E_p[k1] = E_p[k3] = D_KL(p || q)。
-    return diff, 0.5 * diff.square(), sampled_k3(p_log_prob, q_log_prob)
+    """输入同一批采样 token 的 log-prob [B, T]，三份输出也都是 [B, T]。"""
+    # d = log p(a) - log q(a)，直接作为 k1。square() 逐元素平方，k2 = d²/2。
+    d = p_log_prob - q_log_prob
+    # expm1(x) 稳定计算 exp(x)-1。k3 = exp(-d)-1+d。
+    # p、q 同支撑且 a ~ p 时，k1 和 k3 的期望等于 KL(p || q)，k2 是有偏近似。
+    return d, 0.5 * d.square(), (-d).expm1() + d
 
 
 if __name__ == "__main__":
